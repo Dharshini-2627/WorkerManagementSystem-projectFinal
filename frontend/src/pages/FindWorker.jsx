@@ -30,6 +30,7 @@ const FindWorker = () => {
   const [services, setServices] = useState([]);
   const [filteredServices, setFilteredServices] = useState([]);
   const [availableLocations, setAvailableLocations] = useState([]);
+  const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [user, setUser] = useState(null);
@@ -67,14 +68,6 @@ const FindWorker = () => {
   const [reviews, setReviews] = useState({});
   const [showReviewsModal, setShowReviewsModal] = useState(false);
   const [selectedServiceReviews, setSelectedServiceReviews] = useState([]);
-
-  // User bookings state for review functionality
-  const [userBookings, setUserBookings] = useState([]);
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [selectedServiceForReview, setSelectedServiceForReview] = useState(null);
-  const [reviewData, setReviewData] = useState({ rating: 5, feedback: "" });
-  const [reviewMessage, setReviewMessage] = useState("");
-  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
 
   // Categories
   const categories = [
@@ -119,6 +112,20 @@ const FindWorker = () => {
     }
   }, [searchParams]);
 
+  // Handle location search filtering
+  const [displayedLocations, setDisplayedLocations] = useState([]);
+  
+  useEffect(() => {
+    if (locationSearchQuery.trim() === '') {
+      setDisplayedLocations(availableLocations);
+    } else {
+      const filtered = availableLocations.filter(location =>
+        location.toLowerCase().includes(locationSearchQuery.toLowerCase())
+      );
+      setDisplayedLocations(filtered);
+    }
+  }, [locationSearchQuery, availableLocations]);
+
   // Load auth data
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -160,19 +167,16 @@ const FindWorker = () => {
           setServices(servicesList);
 
           // Extract unique locations
-          const locations = [
+          const allLocations = [
             ...new Set(
               servicesList
                 .filter((s) => s.workerLocation)
-                .map((s) => {
-                  const parts = s.workerLocation.split(',');
-                  return parts[parts.length - 4]?.trim() || '';
-                })
+                .map((s) => s.workerLocation.trim())
                 .filter(Boolean)
             ),
           ].sort();
 
-          setAvailableLocations(locations);
+          setAvailableLocations(allLocations);
 
           // Fetch reviews for all services
           const reviewsData = {};
@@ -199,28 +203,7 @@ const FindWorker = () => {
       }
     };
 
-    const fetchUserBookings = async () => {
-      if (isLoggedIn && userRole === "user" && user && token) {
-        try {
-          const res = await fetch(`http://localhost:5000/api/bookings/user/${user.id}`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-          const data = await res.json();
-          if (data.success) {
-            // Filter only completed bookings
-            const completedBookings = data.bookings.filter(booking => booking.status === "completed");
-            setUserBookings(completedBookings);
-          }
-        } catch (error) {
-          console.error("Error fetching user bookings:", error);
-        }
-      }
-    };
-
     fetchServices();
-    fetchUserBookings();
   }, [isLoggedIn, userRole, user, token]);
 
   // Calculate distance between two coordinates (Haversine formula)
@@ -413,6 +396,7 @@ const FindWorker = () => {
     setSearchQuery("");
     setSelectedCategory("All");
     setSelectedLocation("");
+    setLocationSearchQuery("");
     setUseLocationFilter(false);
     setSortBy("relevance");
   };
@@ -563,26 +547,59 @@ const FindWorker = () => {
             <h3 style={{ fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
               Location
             </h3>
-            <select
-              value={selectedLocation}
-              onChange={(e) => setSelectedLocation(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                border: '1px solid #e5e7eb',
+            <div style={{ position: 'relative' }}>
+              <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} size={18} />
+              <input
+                type="text"
+                placeholder="Search location..."
+                value={locationSearchQuery}
+                onChange={(e) => {
+                  setLocationSearchQuery(e.target.value);
+                  setSelectedLocation(e.target.value);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '10px 10px 10px 40px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none',
+                  background: 'white',
+                  marginBottom: '8px'
+                }}
+              />
+              <div style={{ 
+                maxHeight: '200px', 
+                overflowY: 'auto', 
+                border: locationSearchQuery ? '1px solid #e5e7eb' : 'none',
                 borderRadius: '8px',
-                fontSize: '14px',
-                outline: 'none',
-                background: 'white'
-              }}
-            >
-              <option value="">All Locations</option>
-              {availableLocations.map((location) => (
-                <option key={location} value={location}>
-                  {location}
-                </option>
-              ))}
-            </select>
+                background: 'white',
+                display: locationSearchQuery ? 'block' : 'none'
+              }}>
+                {displayedLocations.map((location) => (
+                    <div
+                      key={location}
+                      onClick={() => {
+                        setSelectedLocation(location);
+                        setLocationSearchQuery(location);
+                      }}
+                      style={{
+                        padding: '8px 12px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        borderBottom: '1px solid #f3f4f6',
+                        ':hover': {
+                          background: '#f9fafb'
+                        }
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
+                      onMouseLeave={(e) => e.currentTarget.style.background = 'white'}
+                    >
+                      {location}
+                    </div>
+                  ))}
+              </div>
+            </div>
           </div>
         )}
 
